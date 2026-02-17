@@ -4,6 +4,9 @@ var builder = WebApplication.CreateBuilder(args);
 // Register the Database Context
 builder.Services.AddSingleton<DatabaseContext>();
 
+// Register HttpClient for API calls
+builder.Services.AddHttpClient();
+
 // Register the Services your partner wrote
 builder.Services.AddScoped<ProductService>();
 builder.Services.AddScoped<SellerService>();
@@ -50,7 +53,7 @@ if (app.Environment.IsDevelopment())
 // Use CORS
 app.UseCors("AllowAll");
 
-app.UseHttpsRedirection();
+//app.UseHttpsRedirection();
 
 app.UseAuthorization();
 

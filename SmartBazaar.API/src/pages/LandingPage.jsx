@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { recognizeImage } from '../services/api';
 
 export default function LandingPage({ navigateToSeller }) {
   const [searchQuery, setSearchQuery] = useState('');
@@ -10,6 +11,8 @@ export default function LandingPage({ navigateToSeller }) {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [cart, setCart] = useState([]);
   const [showCart, setShowCart] = useState(false);
+  const [isRecognizing, setIsRecognizing] = useState(false);
+  const fileInputRef = useRef(null);
 
   const handleSearch = async (e) => {
     e.preventDefault();
@@ -19,7 +22,7 @@ export default function LandingPage({ navigateToSeller }) {
     setShowResults(true);
     
     try {
-      const response = await fetch(`http://localhost:5009/api/search?q=${encodeURIComponent(searchQuery)}`);
+      const response = await fetch(`/api/search?q=${encodeURIComponent(searchQuery)}`);
       const data = await response.json();
       setSearchResults(data);
     } catch (error) {
@@ -27,6 +30,46 @@ export default function LandingPage({ navigateToSeller }) {
       setSearchResults({ error: 'Search failed. Please try again.' });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleCameraClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleImageUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      setIsRecognizing(true);
+      const result = await recognizeImage(file);
+      
+      if (result && result.error) {
+        if (result.message && result.message.includes('loading')) {
+          alert('AI model is loading. Please wait 30 seconds and try again.');
+        } else {
+          alert(result.message || 'Failed to recognize image. Please try again.');
+        }
+        return;
+      }
+      
+      if (result && result.length > 0) {
+        const topPrediction = result[0];
+        const recognizedText = topPrediction.label;
+        
+        setSearchQuery(recognizedText);
+        
+        setTimeout(() => {
+          handleSearch({ preventDefault: () => {} });
+        }, 100);
+      }
+    } catch (error) {
+      console.error('Image recognition error:', error);
+      alert('Failed to recognize image. Please try again.');
+    } finally {
+      setIsRecognizing(false);
+      e.target.value = '';
     }
   };
 
@@ -38,7 +81,7 @@ export default function LandingPage({ navigateToSeller }) {
       
       // Fetch store details
       try {
-        const response = await fetch(`http://localhost:5009/api/stores?sellerId=${seller.SellerId}`);
+        const response = await fetch(`/api/stores?sellerId=${seller.SellerId}`);
         const stores = await response.json();
         if (stores && stores.length > 0) {
           setStore(stores[0]);
@@ -294,6 +337,37 @@ export default function LandingPage({ navigateToSeller }) {
                 placeholder="Search for products..."
                 className="flex-1 px-6 py-4 bg-transparent text-white placeholder-gray-300 focus:outline-none"
               />
+              
+              {/* Camera Button */}
+              <button
+                type="button"
+                onClick={handleCameraClick}
+                disabled={isRecognizing}
+                className="px-4 py-4 hover:bg-white hover:bg-opacity-10 text-white transition-colors disabled:opacity-50 disabled:cursor-not-wait"
+                title="Search by image"
+              >
+                {isRecognizing ? (
+                  <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                  </svg>
+                ) : (
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                )}
+              </button>
+
+              <input 
+                ref={fileInputRef}
+                type="file"
+                accept="image/png, image/jpeg, image/jpg, image/gif, image/webp, image/bmp"
+                capture="environment"
+                onChange={handleImageUpload}
+                style={{ display: 'none' }}
+              />
+              
               <button
                 type="submit"
                 disabled={loading}

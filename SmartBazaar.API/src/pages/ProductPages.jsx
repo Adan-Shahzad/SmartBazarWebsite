@@ -444,7 +444,7 @@ export const ProductsPage = ({ setCurrentPage, user }) => {
     if (window.confirm('Are you sure you want to delete this product?')) {
       try {
         await ApiService.deleteProduct(productId);
-        setProducts(products.filter(p => p.id !== productId));
+        setProducts(products.filter(p => (p.productID || p.ProductID) !== productId));
       } catch (err) {
         alert('Failed to delete product');
       }
@@ -512,7 +512,7 @@ export const ProductsPage = ({ setCurrentPage, user }) => {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {products.map(product => (
                 <ProductCard 
-                  key={product.id} 
+                  key={product.productID || product.ProductID} 
                   product={product} 
                   onEdit={handleEdit}
                   onDelete={handleDelete}

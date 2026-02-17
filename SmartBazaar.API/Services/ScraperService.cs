@@ -70,7 +70,113 @@ public class ScraperService
         catch { return new List<ScrapedProduct>(); }
     }
 
-    // 2. Search Logic for Daraz (Selenium for JavaScript)
+    // 2. Search Logic for BBabyBySuleman (Fast HttpClient - Baby Products)
+    public async Task<List<ScrapedProduct>> SearchBBabyBySuleman(string keyword)
+    {
+        try
+        {
+            string searchUrl = $"https://bbabybysuleman.com/search?q={Uri.EscapeDataString(keyword)}";
+            var request = new HttpRequestMessage(HttpMethod.Get, searchUrl);
+            request.Headers.Add("User-Agent", GetRandomUserAgent());
+
+            var response = await _httpClient.SendAsync(request);
+            if (!response.IsSuccessStatusCode) return new List<ScrapedProduct>();
+
+            var html = await response.Content.ReadAsStringAsync();
+            var doc = new HtmlDocument();
+            doc.LoadHtml(html);
+
+            var nodes = doc.DocumentNode.SelectNodes("//div[contains(@class, 'product-item') or contains(@class, 'product-card') or contains(@class, 'product')]");
+            var results = new List<ScrapedProduct>();
+
+            if (nodes != null)
+            {
+                foreach (var node in nodes.Take(15))
+                {
+                    // Try multiple common selectors
+                    var name = node.SelectSingleNode(".//h2//a | .//h3//a | .//a[@class='product-title'] | .//div[@class='product-name']//a")?.InnerText.Trim();
+                    var price = node.SelectSingleNode(".//span[@class='price'] | .//span[@class='money'] | .//div[@class='price']//span")?.InnerText.Trim();
+                    var link = node.SelectSingleNode(".//h2//a | .//h3//a | .//a[@class='product-title']")?.GetAttributeValue("href", "");
+                    var image = node.SelectSingleNode(".//img")?.GetAttributeValue("src", "");
+                    
+                    // Also try data-src for lazy loaded images
+                    if (string.IsNullOrEmpty(image))
+                        image = node.SelectSingleNode(".//img")?.GetAttributeValue("data-src", "");
+
+                    if (!string.IsNullOrEmpty(name) && !string.IsNullOrEmpty(price))
+                    {
+                        results.Add(new ScrapedProduct {
+                            Name = System.Net.WebUtility.HtmlDecode(name),
+                            Price = price,
+                            Source = "BBaby by Suleman",
+                            Link = link?.StartsWith("http") == true ? link : $"https://bbabybysuleman.com{link}",
+                            Image = image?.StartsWith("//") == true ? $"https:{image}" : image ?? ""
+                        });
+                    }
+                }
+            }
+            return results;
+        }
+        catch (Exception ex) 
+        { 
+            Console.WriteLine($"BBaby scraping error: {ex.Message}");
+            return new List<ScrapedProduct>(); 
+        }
+    }
+
+    // 3. Search Logic for Diners (Fast HttpClient - General Products)
+    public async Task<List<ScrapedProduct>> SearchDiners(string keyword)
+    {
+        try
+        {
+            string searchUrl = $"https://diners.pk/search?q={Uri.EscapeDataString(keyword)}";
+            var request = new HttpRequestMessage(HttpMethod.Get, searchUrl);
+            request.Headers.Add("User-Agent", GetRandomUserAgent());
+
+            var response = await _httpClient.SendAsync(request);
+            if (!response.IsSuccessStatusCode) return new List<ScrapedProduct>();
+
+            var html = await response.Content.ReadAsStringAsync();
+            var doc = new HtmlDocument();
+            doc.LoadHtml(html);
+
+            var nodes = doc.DocumentNode.SelectNodes("//div[contains(@class, 'product-item') or contains(@class, 'product-card') or contains(@class, 'grid__item')]");
+            var results = new List<ScrapedProduct>();
+
+            if (nodes != null)
+            {
+                foreach (var node in nodes.Take(15))
+                {
+                    var name = node.SelectSingleNode(".//h2//a | .//h3//a | .//a[contains(@class, 'product-title')] | .//div[contains(@class, 'product-title')]//a")?.InnerText.Trim();
+                    var price = node.SelectSingleNode(".//span[contains(@class, 'price')] | .//span[contains(@class, 'money')] | .//div[contains(@class, 'price')]")?.InnerText.Trim();
+                    var link = node.SelectSingleNode(".//h2//a | .//h3//a | .//a[contains(@class, 'product-title')]")?.GetAttributeValue("href", "");
+                    var image = node.SelectSingleNode(".//img")?.GetAttributeValue("src", "");
+                    
+                    if (string.IsNullOrEmpty(image))
+                        image = node.SelectSingleNode(".//img")?.GetAttributeValue("data-src", "");
+
+                    if (!string.IsNullOrEmpty(name) && !string.IsNullOrEmpty(price))
+                    {
+                        results.Add(new ScrapedProduct {
+                            Name = System.Net.WebUtility.HtmlDecode(name),
+                            Price = price,
+                            Source = "Diners",
+                            Link = link?.StartsWith("http") == true ? link : $"https://diners.pk{link}",
+                            Image = image?.StartsWith("//") == true ? $"https:{image}" : image ?? ""
+                        });
+                    }
+                }
+            }
+            return results;
+        }
+        catch (Exception ex) 
+        { 
+            Console.WriteLine($"Diners scraping error: {ex.Message}");
+            return new List<ScrapedProduct>(); 
+        }
+    }
+
+    // 4. Search Logic for Daraz (Selenium for JavaScript)
     public async Task<List<ScrapedProduct>> SearchDaraz(string keyword)
     {
         var results = new List<ScrapedProduct>();
@@ -121,16 +227,159 @@ public class ScraperService
         return results;
     }
 
-    // 3. Combine Everything
+    // 3. Search Logic for Imtiaz (Fast HttpClient - Grocery Store)
+    public async Task<List<ScrapedProduct>> SearchImtiaz(string keyword)
+    {
+        try
+        {
+            string searchUrl = $"https://www.imtiaz.com.pk/search?q={Uri.EscapeDataString(keyword)}";
+            var request = new HttpRequestMessage(HttpMethod.Get, searchUrl);
+            request.Headers.Add("User-Agent", GetRandomUserAgent());
+
+            var response = await _httpClient.SendAsync(request);
+            if (!response.IsSuccessStatusCode) return new List<ScrapedProduct>();
+
+            var html = await response.Content.ReadAsStringAsync();
+            var doc = new HtmlDocument();
+            doc.LoadHtml(html);
+
+            var nodes = doc.DocumentNode.SelectNodes("//div[contains(@class, 'product-item')]");
+            var results = new List<ScrapedProduct>();
+
+            if (nodes != null)
+            {
+                foreach (var node in nodes.Take(10))
+                {
+                    var name = node.SelectSingleNode(".//h3[@class='product-title']//a")?.InnerText.Trim();
+                    var price = node.SelectSingleNode(".//span[@class='price']")?.InnerText.Trim();
+                    var link = node.SelectSingleNode(".//h3[@class='product-title']//a")?.GetAttributeValue("href", "");
+                    var image = node.SelectSingleNode(".//img")?.GetAttributeValue("src", "");
+
+                    if (!string.IsNullOrEmpty(name) && !string.IsNullOrEmpty(price))
+                    {
+                        results.Add(new ScrapedProduct {
+                            Name = System.Net.WebUtility.HtmlDecode(name),
+                            Price = price,
+                            Source = "Imtiaz",
+                            Link = link?.StartsWith("http") == true ? link : $"https://www.imtiaz.com.pk{link}",
+                            Image = image ?? ""
+                        });
+                    }
+                }
+            }
+            return results;
+        }
+        catch { return new List<ScrapedProduct>(); }
+    }
+
+    // 4. Search Logic for Telemart (Fast HttpClient - Electronics)
+    public async Task<List<ScrapedProduct>> SearchTelemart(string keyword)
+    {
+        try
+        {
+            string searchUrl = $"https://telemart.pk/search?query={Uri.EscapeDataString(keyword)}";
+            var request = new HttpRequestMessage(HttpMethod.Get, searchUrl);
+            request.Headers.Add("User-Agent", GetRandomUserAgent());
+
+            var response = await _httpClient.SendAsync(request);
+            if (!response.IsSuccessStatusCode) return new List<ScrapedProduct>();
+
+            var html = await response.Content.ReadAsStringAsync();
+            var doc = new HtmlDocument();
+            doc.LoadHtml(html);
+
+            var nodes = doc.DocumentNode.SelectNodes("//div[@class='product-box']");
+            var results = new List<ScrapedProduct>();
+
+            if (nodes != null)
+            {
+                foreach (var node in nodes.Take(10))
+                {
+                    var name = node.SelectSingleNode(".//h4[@class='name']//a")?.InnerText.Trim();
+                    var price = node.SelectSingleNode(".//span[@class='price-new']")?.InnerText.Trim();
+                    var link = node.SelectSingleNode(".//h4[@class='name']//a")?.GetAttributeValue("href", "");
+                    var image = node.SelectSingleNode(".//img")?.GetAttributeValue("src", "");
+
+                    if (!string.IsNullOrEmpty(name) && !string.IsNullOrEmpty(price))
+                    {
+                        results.Add(new ScrapedProduct {
+                            Name = System.Net.WebUtility.HtmlDecode(name),
+                            Price = price,
+                            Source = "Telemart",
+                            Link = link?.StartsWith("http") == true ? link : $"https://telemart.pk{link}",
+                            Image = image ?? ""
+                        });
+                    }
+                }
+            }
+            return results;
+        }
+        catch { return new List<ScrapedProduct>(); }
+    }
+
+    // 5. Search Logic for HomeShopping (Fast HttpClient)
+    public async Task<List<ScrapedProduct>> SearchHomeShopping(string keyword)
+    {
+        try
+        {
+            string searchUrl = $"https://www.homeshopping.pk/categories/search/?product_name={Uri.EscapeDataString(keyword)}";
+            var request = new HttpRequestMessage(HttpMethod.Get, searchUrl);
+            request.Headers.Add("User-Agent", GetRandomUserAgent());
+
+            var response = await _httpClient.SendAsync(request);
+            if (!response.IsSuccessStatusCode) return new List<ScrapedProduct>();
+
+            var html = await response.Content.ReadAsStringAsync();
+            var doc = new HtmlDocument();
+            doc.LoadHtml(html);
+
+            var nodes = doc.DocumentNode.SelectNodes("//div[@class='product-layout']");
+            var results = new List<ScrapedProduct>();
+
+            if (nodes != null)
+            {
+                foreach (var node in nodes.Take(10))
+                {
+                    var name = node.SelectSingleNode(".//div[@class='name']//a")?.InnerText.Trim();
+                    var price = node.SelectSingleNode(".//span[@class='price-new']")?.InnerText.Trim();
+                    if (string.IsNullOrEmpty(price))
+                        price = node.SelectSingleNode(".//p[@class='price']")?.InnerText.Trim();
+                    
+                    var link = node.SelectSingleNode(".//div[@class='name']//a")?.GetAttributeValue("href", "");
+                    var image = node.SelectSingleNode(".//img")?.GetAttributeValue("src", "");
+
+                    if (!string.IsNullOrEmpty(name) && !string.IsNullOrEmpty(price))
+                    {
+                        results.Add(new ScrapedProduct {
+                            Name = System.Net.WebUtility.HtmlDecode(name),
+                            Price = price,
+                            Source = "HomeShopping",
+                            Link = link ?? "",
+                            Image = image ?? ""
+                        });
+                    }
+                }
+            }
+            return results;
+        }
+        catch { return new List<ScrapedProduct>(); }
+    }
+
+    // 6. Combine Everything - Search All Pakistani Stores
     public async Task<List<ScrapedProduct>> SearchAllStores(string query)
     {
+        // Run working scrapers in parallel
         var naheedTask = SearchNaheed(query);
+        var bbabyTask = SearchBBabyBySuleman(query);
+        var dinersTask = SearchDiners(query);
         var darazTask = SearchDaraz(query);
 
-        await Task.WhenAll(naheedTask, darazTask);
+        await Task.WhenAll(naheedTask, bbabyTask, dinersTask, darazTask);
 
         var allResults = new List<ScrapedProduct>();
         allResults.AddRange(await naheedTask);
+        allResults.AddRange(await bbabyTask);
+        allResults.AddRange(await dinersTask);
         allResults.AddRange(await darazTask);
 
         return allResults;
